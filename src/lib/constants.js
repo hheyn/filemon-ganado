@@ -79,7 +79,7 @@ export const RONDAS_SUGERIDAS = ["IATF-1", "IATF-2", "TE-1", "Repaso Toro"];
 // existían Sí/No y marcar "No" ponía el resultado en vacía, lo que hacía
 // figurar como vacías a vacas cuya ronda todavía no había ocurrido.
 export const ESTADOS_SERVICIO = [
-  { value: "Pendiente", label: "⏳ Todavía no" },
+  { value: "Pendiente", label: "⏳ Todavía no (puede tener el dispositivo puesto)" },
   { value: "Si", label: "✅ Sí" },
   { value: "No", label: "✗ No (salió del protocolo)" },
 ];

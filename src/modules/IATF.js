@@ -603,7 +603,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
                 onChange={(e) => setForm({ ...form, apta: e.target.value, protocolo: e.target.value === "No Apta" ? "No" : form.protocolo, motivoNoIatf: e.target.value === "No Apta" ? (form.motivoNoIatf || "No apta (estado corporal)") : form.motivoNoIatf })}
               />
             </Field>
-            <Field label={esTE ? "¿Se realizó la transferencia?" : form.tipoServicio === "Repaso Toro" ? "¿Entró con el toro?" : <><Icono nombre="sanidad" size={14} /> ¿Se realizó la IATF?</>}>
+            <Field label={esTE ? "¿Ya se transfirió el embrión?" : form.tipoServicio === "Repaso Toro" ? "¿Entró con el toro?" : <><Icono nombre="sanidad" size={14} /> ¿Ya se inseminó?</>}>
               <Select
                 value={form.protocolo || "Pendiente"}
                 onChange={(e) => setForm({ ...form, protocolo: e.target.value, ...(e.target.value !== "Si" ? { resultado: "⏳", origenPreniez: "" } : {}) })}
@@ -1090,7 +1090,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
       <div className="card mb" style={{ padding: 12 }}>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Servidas</th><th>Por servir</th><th>Diagnosticadas</th><th>Preñadas</th><th>Vacas adultas</th><th>Vaquillas (primerizas)</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Inseminadas / transferidas</th><th>Falta inseminar / transferir</th><th>Diagnosticadas</th><th>Preñadas</th><th>Vacas adultas</th><th>Vaquillas (primerizas)</th></tr></thead>
             <tbody>
               {resumenRondas.map((r) => (
                 <tr key={r.ronda}>

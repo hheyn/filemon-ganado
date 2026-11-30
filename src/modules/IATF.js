@@ -8,7 +8,7 @@ import { Field, Input, Select, Button, Badge } from "../components/Field";
 import { LOTES, TIPOS_SERVICIO, RONDAS_SUGERIDAS, ESTADOS_SERVICIO, MOTIVOS_NO_SERVICIO, C } from "../lib/constants";
 import { canEdit } from "../lib/permissions";
 import { formatDisplay, addDays, today } from "../lib/dateUtils";
-import { cerrarRondasPendientes, origenSegunTipo } from "../lib/servicios";
+import { cerrarRondasPendientes, pasarAlToro, origenSegunTipo } from "../lib/servicios";
 
 // Protocolo estándar de sincronización (dispositivo 8 días): día8 = retiro
 // del dispositivo, día10 = IATF a tiempo fijo (48-56h post-retiro). Para TE
@@ -184,6 +184,11 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
         porServir: rs.filter((r) => r.protocolo !== "Si" && r.protocolo !== "No").length,
         diagnosticadas: servidas.filter((r) => r.resultado !== "⏳").length,
         prenadas: servidas.filter((r) => r.resultado === "✅").length,
+        perdidas: servidas.filter((r) => r.resultado === "❌" && ["Aborto", "Reabsorción embrionaria"].includes(r.motivoVacia)).length,
+        porCat: Object.fromEntries(["Vaca", "Vaquilla"].map((cat) => {
+          const d = servidas.filter((r) => r.resultado !== "⏳" && (animales.find((a) => a.caravana === r.caravana)?.categoria || "Vaca") === cat);
+          return [cat, { diag: d.length, pren: d.filter((r) => r.resultado === "✅").length }];
+        })),
       };
     })
     .sort((a, b) => (a.inicio || "9").localeCompare(b.inicio || "9"));
@@ -356,6 +361,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
         apta: "Apta", protocolo: "Si", motivoNoIatf: "", resultado: "⏳", origenPreniez: "", motivoVacia: "",
         obs: `Entrada al toro ${toroNombre} el ${formatDisplay(toroFecha)}`,
       });
+      await pasarAlToro({ caravana: v.caravana, campania: campaniaDiag, fecha: toroFecha });
     }
     setToroGuardando(false);
     setShowToro(false);
@@ -767,7 +773,11 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
       {showToro && (
         <Modal onClose={() => setShowToro(false)} title={<><Icono nombre="toro" size={14} /> Entrada al toro — {campaniaDiag}</>} wide>
           <div className="txt-muted mb" style={{ fontSize: 12 }}>
-            Vacas de la campaña que todavía no están preñadas y no entraron al repaso. Las preñadas pueden ir con el toro igual, pero no se registran como servicio.
+            Vacas de la campaña que todavía no están preñadas y no entraron al repaso. Las que tildes salen de cualquier ronda en la que todavía no se inseminaron (queda en su historial que pasaron al toro). Las preñadas pueden ir con el toro igual, pero no se registran como servicio.
+          </div>
+          <div className="flex mb" style={{ gap: 6 }}>
+            <Button variant="ghost" sm onClick={() => setToroExcluidas(new Set())}>Marcar todas</Button>
+            <Button variant="ghost" sm onClick={() => setToroExcluidas(new Set(candidatasToro.map((v) => v.caravana)))}>Desmarcar todas</Button>
           </div>
           <div className="form-row">
             <Field label={<><Icono nombre="fecha" size={14} /> Fecha de entrada</>}>
@@ -1080,7 +1090,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
       <div className="card mb" style={{ padding: 12 }}>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Servidas</th><th>Por servir</th><th>Diagnosticadas</th><th>Preñadas</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Servidas</th><th>Por servir</th><th>Diagnosticadas</th><th>Preñadas</th><th>Vacas adultas</th><th>Vaquillas (primerizas)</th></tr></thead>
             <tbody>
               {resumenRondas.map((r) => (
                 <tr key={r.ronda}>
@@ -1090,7 +1100,11 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
                   <td>{r.servidas || "—"}</td>
                   <td>{r.porServir || "—"}</td>
                   <td>{r.diagnosticadas || "—"}</td>
-                  <td>{r.prenadas ? <strong>{r.prenadas}{r.diagnosticadas ? ` (${Math.round((r.prenadas / r.diagnosticadas) * 100)}%)` : ""}</strong> : "—"}</td>
+                  <td>{r.diagnosticadas ? <strong>{r.prenadas} ({Math.round((r.prenadas / r.diagnosticadas) * 100)}%)</strong> : "—"}{r.perdidas > 0 && <div className="txt-muted" style={{ fontSize: 11 }}>{r.perdidas} reabsorción/aborto</div>}</td>
+                  {["Vaca", "Vaquilla"].map((cat) => {
+                    const k = r.porCat[cat];
+                    return <td key={cat}>{k.diag ? `${k.pren} de ${k.diag} (${Math.round((k.pren / k.diag) * 100)}%)` : "—"}</td>;
+                  })}
                 </tr>
               ))}
             </tbody>

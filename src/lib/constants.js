@@ -89,6 +89,7 @@ export const MOTIVOS_NO_SERVICIO = [
   "No apta (estado corporal)",
   "No apta (útero / ovarios)",
   "Parto reciente (menos de 45 días)",
+  "Pasó directo al toro",
   "Descarte / venta",
   "Otro",
 ];

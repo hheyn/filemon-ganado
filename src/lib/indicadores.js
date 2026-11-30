@@ -80,7 +80,10 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
     .filter(([, rs]) => rs.some((r) => r.protocolo !== "No" || r.resultado === "✅"))
     .map(([car]) => car);
 
-  const fueConfirmada = (r) => r.resultado === "✅" || (r.resultado === "❌" && PERDIDA_GESTACION.includes(r.motivoVacia));
+  // Preñada = diagnóstico positivo vigente. Una reabsorción o aborto no se
+  // cuenta como preñez: se muestra aparte, como pérdida de gestación.
+  const fueConfirmada = (r) => r.resultado === "✅";
+  const esPerdida = (r) => r.resultado === "❌" && PERDIDA_GESTACION.includes(r.motivoVacia);
   const prenadas = entoradas.filter((c) => porVaca.get(c).some(fueConfirmada));
   const sinResultadoFinal = entoradas.filter((c) => {
     const rs = porVaca.get(c);
@@ -109,6 +112,12 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
         sinDiagnostico: servidas.length - diagnosticadas.length,
         tasa: pct(pren.length, diagnosticadas.length),
         porOrigen: pren.reduce((acc, r) => ({ ...acc, [origenDe(r)]: (acc[origenDe(r)] || 0) + 1 }), {}),
+        perdidas: servidas.filter(esPerdida).length,
+        porCategoria: ["Vaca", "Vaquilla"].map((cat) => {
+          const d = diagnosticadas.filter((r) => (fichaDe(r.caravana)?.categoria || "Vaca") === cat);
+          const p = d.filter(fueConfirmada).length;
+          return { categoria: cat, diagnosticadas: d.length, prenadas: p, tasa: pct(p, d.length) };
+        }).filter((k) => k.diagnosticadas > 0),
       };
     })
     .sort((a, b) => (a.inicio || "9").localeCompare(b.inicio || "9"));
@@ -152,7 +161,7 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
   const destetadas = crias.filter((c) => c.ficha?.fechaDestete);
   const muertesPredestete = crias.filter((c) => c.muerta && !c.ficha?.fechaDestete);
 
-  const perdidasGestacion = entoradas.filter((c) => porVaca.get(c).some((r) => r.resultado === "❌" && PERDIDA_GESTACION.includes(r.motivoVacia)));
+  const perdidasGestacion = entoradas.filter((c) => porVaca.get(c).some(esPerdida));
   const ventanaCerrada = hoy > ventanaHasta;
   const prenadasSinParto = ventanaCerrada
     ? prenadas.filter((c) => !partoPorMadre.has(c) && !perdidasGestacion.includes(c))

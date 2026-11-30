@@ -221,12 +221,22 @@ export function Reproduccion({ animales, abrirFicha, campaniaInicial }) {
 
         <div className="tb-card">
           <div className="tb-titulo">Preñez por ronda</div>
-          <div className="tb-sub">Preñadas sobre las vacas servidas y ya diagnosticadas en cada ronda.</div>
+          <div className="tb-sub">Preñadas sobre las vacas servidas y ya diagnosticadas en cada ronda, y separado entre vacas adultas y vaquillas primerizas. Cada ronda tiene su número final apenas se cargan sus ecografías.</div>
           {c.rondas.map((r) => {
             const detalle = r.servidas === 0
               ? `${r.programadas} programadas${r.inicio ? ` · empieza ${formatDisplay(r.inicio).slice(0, 5)}` : ""}`
               : `${r.prenadas} de ${r.diagnosticadas} diagnosticadas${r.sinDiagnostico ? ` · ${r.sinDiagnostico} sin diagnóstico` : ""}`;
-            return <Fila key={r.ronda} nombre={r.ronda} detalle={detalle} valor={r.tasa === null ? "—" : `${fmt(r.tasa)}%`} porcentaje={r.tasa} />;
+            return (
+              <div key={r.ronda} style={{ marginBottom: 6 }}>
+                <Fila nombre={r.ronda} detalle={detalle} valor={r.tasa === null ? "—" : `${fmt(r.tasa)}%`} porcentaje={r.tasa} />
+                {r.porCategoria.map((k) => (
+                  <div key={k.categoria} style={{ paddingLeft: 14 }}>
+                    <Fila nombre={k.categoria === "Vaca" ? "Vacas adultas" : "Vaquillas (primerizas)"} detalle={`${k.prenadas} de ${k.diagnosticadas}`} valor={`${fmt(k.tasa)}%`} porcentaje={k.tasa} />
+                  </div>
+                ))}
+                {r.perdidas > 0 && <div className="tb-meta" style={{ paddingLeft: 14 }}>{r.perdidas} {r.perdidas === 1 ? "preñez perdida" : "preñeces perdidas"} (reabsorción o aborto) — no cuentan como preñadas.</div>}
+              </div>
+            );
           })}
         </div>
 

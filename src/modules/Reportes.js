@@ -4,7 +4,7 @@ import { useCollection } from "../hooks/useCollection";
 import { useYearFilter } from "../hooks/useYearFilter";
 import { YearPills } from "../components/YearPills";
 import { Field, Select, Button, Badge } from "../components/Field";
-import { C, CATEGORIAS, LOTES, ESTADOS, UBICACIONES } from "../lib/constants";
+import { C, CATEGORIAS, LOTES, ESTADOS, UBICACIONES, CATEGORIAS_REPRO, categoriaReproDe } from "../lib/constants";
 import { today, addDays, daysBetween, formatDisplay } from "../lib/dateUtils";
 import { fechaReferenciaGestacion, fechaPartoEstimada, rondaDe } from "../lib/gestacion";
 import { createDoc, runAutoTable, guardarPDF, PDF_COLORS } from "../lib/pdf";
@@ -306,6 +306,43 @@ export function Reportes({ animales, rol }) {
           styles: commonStyles, headStyles: commonHead, alternateRowStyles: commonAlt,
           didDrawPage: () => header(),
         });
+
+        // Preñez por ronda y categoría reproductiva (la de esa campaña, guardada
+        // en el servicio). Solo cuenta lo inseminado/transferido y diagnosticado.
+        const catDe = (i) => i.categoriaRepro || categoriaReproDe(animales.find((a) => a.caravana === i.caravana));
+        const pctTxt = (p, d) => (d ? `${Math.round((p / d) * 1000) / 10}%`.replace(".", ",") : "—");
+        const filasCat = [];
+        const inicioRonda = (r) => datosIatf.filter((i) => rondaDe(i) === r).map((i) => i.dia0).filter(Boolean).sort()[0] || "9";
+        [...new Set(datosIatf.map(rondaDe))].sort((a, b) => inicioRonda(a).localeCompare(inicioRonda(b))).forEach((ronda) => {
+          const rs = datosIatf.filter((i) => rondaDe(i) === ronda && i.protocolo !== "No");
+          const fila = (nombre, regs) => {
+            const serv = regs.filter((i) => i.protocolo === "Si");
+            const diag = serv.filter((i) => i.resultado !== "⏳");
+            const pren = diag.filter((i) => i.resultado === "✅").length;
+            const perd = diag.filter((i) => i.resultado === "❌" && ["Aborto", "Reabsorción embrionaria"].includes(i.motivoVacia)).length;
+            return [ronda, nombre, regs.length, serv.length, diag.length, pren, pctTxt(pren, diag.length), perd || "—"];
+          };
+          CATEGORIAS_REPRO.forEach((cat) => {
+            const regs = rs.filter((i) => catDe(i) === cat);
+            if (regs.length) filasCat.push(fila(cat, regs));
+          });
+          const sinCat = rs.filter((i) => !CATEGORIAS_REPRO.includes(catDe(i)));
+          if (sinCat.length) filasCat.push(fila("Sin categoría", sinCat));
+          filasCat.push(fila("TOTAL", rs));
+        });
+        if (filasCat.length) {
+          runAutoTable(doc, {
+            head: [["Ronda", "Categoría", "Vacas", "Inseminadas / transf.", "Diagnosticadas", "Preñadas", "% preñez", "Pérdidas"]],
+            body: filasCat,
+            startY: doc.lastAutoTable.finalY + 8,
+            margin: { left: 12, right: 12, bottom: 12 },
+            styles: commonStyles, headStyles: commonHead, alternateRowStyles: commonAlt,
+            didParseCell: (data) => {
+              if (data.section === "body" && data.row.raw[1] === "TOTAL") data.cell.styles.fontStyle = "bold";
+            },
+            didDrawPage: () => header(),
+          });
+        }
 
         // Resumen final — cuántas vacas por categoría+tipo de servicio, y
         // cuántas pajuelas/servicios por toro (para calcular semen/pajuelas

@@ -338,34 +338,63 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
   const [showToro, setShowToro] = useState(false);
   const [toroFecha, setToroFecha] = useState(today());
   const [toroNombre, setToroNombre] = useState("");
-  const [toroExcluidas, setToroExcluidas] = useState(new Set());
+  const [toroMarcadas, setToroMarcadas] = useState(new Set());
   const [toroGuardando, setToroGuardando] = useState(false);
   const regsCamp = iatf.filter((i) => (i.campania || "") === campaniaDiag);
-  const candidatasToro = [...new Set(regsCamp.filter((i) => i.protocolo !== "No" || i.resultado === "✅").map((i) => i.caravana))]
-    .filter((car) => {
+  const loteDe = (car) => animales.find((a) => a.caravana === car)?.lote || regsCamp.find((i) => i.caravana === car)?.lote || "";
+  const porCaravana = (a, b) => a.caravana.localeCompare(b.caravana, undefined, { numeric: true });
+  // Tres grupos, para no sacar a nadie de un protocolo por error:
+  //  - "libres": en la campaña, sin preñar, sin rondas pendientes (vacías de
+  //    la eco, reabsorciones, no aptas) → van tildadas.
+  //  - "enProtocolo": tienen una ronda todavía sin inseminar/transferir →
+  //    destildadas; si se tildan, esa ronda se cancela ("pasó al toro").
+  //  - "sinServicio": vientres que no entraron a ningún protocolo de la
+  //    campaña (ej. no aptas por estado corporal) → destildadas.
+  const toroGrupos = (() => {
+    const libres = [], enProtocolo = [];
+    const cars = [...new Set(regsCamp.filter((i) => i.protocolo !== "No" || i.resultado === "✅").map((i) => i.caravana))];
+    for (const car of cars) {
       const rs = regsCamp.filter((i) => i.caravana === car);
-      return !rs.some((i) => i.resultado === "✅") && !rs.some((i) => i.tipoServicio === "Repaso Toro");
-    })
-    .map((car) => ({ caravana: car, lote: animales.find((a) => a.caravana === car)?.lote || regsCamp.find((i) => i.caravana === car)?.lote || "" }))
-    .sort((a, b) => a.caravana.localeCompare(b.caravana, undefined, { numeric: true }));
+      if (rs.some((i) => i.resultado === "✅") || rs.some((i) => i.tipoServicio === "Repaso Toro")) continue;
+      const pend = rs.filter((i) => i.tipoServicio !== "Repaso Toro" && i.resultado === "⏳" && i.protocolo !== "No" && (i.protocolo !== "Si" || ((i.tipoServicio === "TE" ? i.fechaTransferencia : i.dia10) || "") >= toroFecha));
+      const ult = [...rs].filter((i) => i.resultado === "❌").pop();
+      const v = { caravana: car, lote: loteDe(car), detalle: pend.length ? pend.map(rondaDe).join(", ") : ult ? `${rondaDe(ult)}: ${ult.motivoVacia || "vacía"}` : "Sin diagnóstico" };
+      (pend.length ? enProtocolo : libres).push(v);
+    }
+    // También las que solo tienen registros "No" (no aptas en todas sus rondas).
+    const conRegistro = new Set(regsCamp.map((i) => i.caravana));
+    const soloNoFilas = [];
+    const soloNo = [...conRegistro].filter((car) => !cars.includes(car));
+    for (const car of soloNo) {
+      if (regsCamp.some((i) => i.caravana === car && i.tipoServicio === "Repaso Toro")) continue;
+      const r = regsCamp.find((i) => i.caravana === car);
+      soloNoFilas.push({ caravana: car, lote: loteDe(car), detalle: `No entró: ${r.motivoNoIatf || "no apta"}`, sinServicio: true });
+    }
+    const sinServicio = animales
+      .filter((a) => ["Vaca", "Vaquilla"].includes(a.categoria) && a.estado !== "Preñada" && !conRegistro.has(a.caravana))
+      .map((a) => ({ caravana: a.caravana, lote: a.lote || "", detalle: categoriaReproDe(a), sinServicio: true }));
+    return { libres: libres.sort(porCaravana), enProtocolo: enProtocolo.sort(porCaravana), sinServicio: [...soloNoFilas, ...sinServicio].sort(porCaravana) };
+  })();
+  const candidatasToro = [...toroGrupos.libres, ...toroGrupos.enProtocolo, ...toroGrupos.sinServicio];
   const abrirToro = () => {
     setToroFecha(today());
     setToroNombre(torosRodeo[0] || "");
-    setToroExcluidas(new Set());
+    setToroMarcadas(new Set(toroGrupos.libres.map((v) => v.caravana)));
     setShowToro(true);
   };
+  const toggleToro = (car) => setToroMarcadas((prev) => { const n = new Set(prev); if (n.has(car)) n.delete(car); else n.add(car); return n; });
   const guardarToro = async () => {
     setToroGuardando(true);
     for (const v of candidatasToro) {
-      if (toroExcluidas.has(v.caravana)) continue;
+      if (!toroMarcadas.has(v.caravana)) continue;
       await addIatf({
         creadoEn: serverTimestamp(), caravana: v.caravana, lote: v.lote, campania: campaniaDiag,
         ronda: "Repaso Toro", tipoServicio: "Repaso Toro", toro: toroNombre,
         dia0: toroFecha, dia8: "", dia10: "", donante: "", fechaTransferencia: "",
         apta: "Apta", protocolo: "Si", motivoNoIatf: "", resultado: "⏳", origenPreniez: "", motivoVacia: "",
-        obs: `Entrada al toro ${toroNombre} el ${formatDisplay(toroFecha)}`,
+        obs: `Entrada al toro ${toroNombre} el ${formatDisplay(toroFecha)}${v.sinServicio ? " — no entró a ningún protocolo (IATF/TE) en la campaña" : ""}`,
       });
-      await pasarAlToro({ caravana: v.caravana, campania: campaniaDiag, fecha: toroFecha });
+      if (!v.sinServicio) await pasarAlToro({ caravana: v.caravana, campania: campaniaDiag, fecha: toroFecha });
     }
     setToroGuardando(false);
     setShowToro(false);
@@ -777,11 +806,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
       {showToro && (
         <Modal onClose={() => setShowToro(false)} title={<><Icono nombre="toro" size={14} /> Entrada al toro — {campaniaDiag}</>} wide>
           <div className="txt-muted mb" style={{ fontSize: 12 }}>
-            Vacas de la campaña que todavía no están preñadas y no entraron al repaso. Las que tildes salen de cualquier ronda en la que todavía no se inseminaron (queda en su historial que pasaron al toro). Las preñadas pueden ir con el toro igual, pero no se registran como servicio.
-          </div>
-          <div className="flex mb" style={{ gap: 6 }}>
-            <Button variant="ghost" sm onClick={() => setToroExcluidas(new Set())}>Marcar todas</Button>
-            <Button variant="ghost" sm onClick={() => setToroExcluidas(new Set(candidatasToro.map((v) => v.caravana)))}>Desmarcar todas</Button>
+            Tildá las vacas que entraron con el toro. Las preñadas no aparecen: pueden ir con el toro igual, pero no se registran como servicio.
           </div>
           <div className="form-row">
             <Field label={<><Icono nombre="fecha" size={14} /> Fecha de entrada</>}>
@@ -792,24 +817,43 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
             </Field>
           </div>
           {candidatasToro.length === 0 ? <div className="txt-muted">No quedan vacas sin preñar y sin repaso en esta campaña.</div> : (
-            <div className="tbl-wrap" style={{ maxHeight: 340, overflowY: "auto" }}>
-              <table>
-                <thead><tr><th></th><th>Caravana</th><th>Lote</th></tr></thead>
-                <tbody>
-                  {candidatasToro.map((v) => (
-                    <tr key={v.caravana} style={{ cursor: "pointer" }} onClick={() => setToroExcluidas((prev) => { const n = new Set(prev); if (n.has(v.caravana)) n.delete(v.caravana); else n.add(v.caravana); return n; })}>
-                      <td><input type="checkbox" readOnly checked={!toroExcluidas.has(v.caravana)} /></td>
-                      <td><strong>{v.caravana}</strong></td>
-                      <td>{v.lote}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ maxHeight: 400, overflowY: "auto" }}>
+              {[
+                { key: "libres", titulo: "Sin preñar y sin protocolo en curso", ayuda: "Vacías en la eco, reabsorciones, no aptas.", filas: toroGrupos.libres },
+                { key: "sinServicio", titulo: "No entraron a ningún protocolo esta campaña", ayuda: "Por ejemplo no aptas por estado corporal. Tildá solo las que entraron con el toro.", filas: toroGrupos.sinServicio },
+                { key: "enProtocolo", titulo: "Todavía en protocolo", ayuda: "Si tildás una, se cancela su ronda pendiente y queda en su historial que pasó directo al toro.", filas: toroGrupos.enProtocolo },
+              ].filter((g) => g.filas.length).map((g) => {
+                const todas = g.filas.every((v) => toroMarcadas.has(v.caravana));
+                return (
+                  <div key={g.key} className="mb">
+                    <div className="flex" style={{ justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                      <strong style={{ fontSize: 13 }}>{g.titulo} ({g.filas.filter((v) => toroMarcadas.has(v.caravana)).length}/{g.filas.length})</strong>
+                      <Button variant="ghost" sm onClick={() => setToroMarcadas((prev) => { const n = new Set(prev); g.filas.forEach((v) => (todas ? n.delete(v.caravana) : n.add(v.caravana))); return n; })}>{todas ? "Desmarcar todas" : "Marcar todas"}</Button>
+                    </div>
+                    <div className="txt-muted" style={{ fontSize: 12, marginBottom: 4 }}>{g.ayuda}</div>
+                    <div className="tbl-wrap">
+                      <table>
+                        <thead><tr><th></th><th>Caravana</th><th>Lote</th><th>{g.key === "enProtocolo" ? "Ronda pendiente" : "Situación"}</th></tr></thead>
+                        <tbody>
+                          {g.filas.map((v) => (
+                            <tr key={v.caravana} style={{ cursor: "pointer" }} onClick={() => toggleToro(v.caravana)}>
+                              <td><input type="checkbox" readOnly checked={toroMarcadas.has(v.caravana)} /></td>
+                              <td><strong>{v.caravana}</strong></td>
+                              <td>{v.lote}</td>
+                              <td>{v.detalle}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
           <div className="flex mt">
-            <Button variant="verde" onClick={guardarToro} disabled={toroGuardando || !toroNombre || candidatasToro.length === toroExcluidas.size}>
-              <Icono nombre="guardar" size={14} /> {toroGuardando ? "Guardando…" : `Registrar ${candidatasToro.length - toroExcluidas.size} entradas al toro`}
+            <Button variant="verde" onClick={guardarToro} disabled={toroGuardando || !toroNombre || toroMarcadas.size === 0}>
+              <Icono nombre="guardar" size={14} /> {toroGuardando ? "Guardando…" : `Registrar ${toroMarcadas.size} entradas al toro`}
             </Button>
             <Button variant="ghost" sm onClick={() => setShowToro(false)}>Cancelar</Button>
           </div>

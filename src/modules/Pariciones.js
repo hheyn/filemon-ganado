@@ -9,6 +9,7 @@ import { Field, Input, Select, Button, Badge } from "../components/Field";
 import { canEdit } from "../lib/permissions";
 import { today, daysBetween, formatDisplay } from "../lib/dateUtils";
 import { renombrarCaravana } from "../lib/vinculos";
+import { categoriaReproTrasParto } from "../lib/constants";
 
 const TIPOS_PARTO = ["Normal", "Distócico", "Cesárea", "Gemelar", "Mortinato"];
 
@@ -154,8 +155,10 @@ export function Pariciones({ animales, addAnimal, removeAnimal, updateAnimal, ro
 
     // Auto-cambiar estado de la madre a "Vacía".
     const madre = animales.find((a) => a.caravana === form.madreCaravana);
-    if (madre && (madre.estado === "Preñada" || madre.estado === "Pendiente")) {
-      await updateAnimal(madre.id, { ...madre, estado: "Vacía", toroPreñez: "" });
+    if (madre) {
+      const patch = { ...madre, categoriaRepro: categoriaReproTrasParto(madre.categoriaRepro), categoria: madre.categoria === "Vaquilla" ? "Vaca" : madre.categoria };
+      if (madre.estado === "Preñada" || madre.estado === "Pendiente") Object.assign(patch, { estado: "Vacía", toroPreñez: "" });
+      await updateAnimal(madre.id, patch);
     }
 
     cerrar();

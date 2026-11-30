@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CATEGORIAS, ESTADOS, LOTES, UBICACIONES, C } from "../lib/constants";
+import { CATEGORIAS, ESTADOS, LOTES, UBICACIONES, CATEGORIAS_REPRO, C } from "../lib/constants";
 import { today } from "../lib/dateUtils";
 import { canEdit } from "../lib/permissions";
 import { moverAnimales } from "../lib/rotaciones";
@@ -258,6 +258,15 @@ export function Hacienda({ animales, addAnimal, updateAnimal, removeAnimal, rol,
               <Select options={LOTES} value={form.lote} onChange={(e) => setForm({ ...form, lote: e.target.value })} />
             </Field>
           </div>
+
+          {["Vaca", "Vaquilla"].includes(form.categoria) && (
+            <div className="form-row">
+              <Field label="Categoría reproductiva">
+                <Select options={CATEGORIAS_REPRO} value={form.categoriaRepro || ""} placeholder="Elegí" onChange={(e) => setForm({ ...form, categoriaRepro: e.target.value })} />
+              </Field>
+              <div />
+            </div>
+          )}
 
           <div className="form-row">
             <Field label="Estado">

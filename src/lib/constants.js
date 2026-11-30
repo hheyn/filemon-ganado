@@ -78,6 +78,31 @@ export const RONDAS_SUGERIDAS = ["IATF-1", "IATF-2", "TE-1", "Repaso Toro"];
 // programado a futuro está "Pendiente", no "No realizado" — antes solo
 // existían Sí/No y marcar "No" ponía el resultado en vacía, lo que hacía
 // figurar como vacías a vacas cuya ronda todavía no había ocurrido.
+// Categoría reproductiva de las hembras: es lo que más explica la preñez
+// (la vaca de primer parto es la que más cuesta volver a preñar), así que se
+// mide por separado. Avanza sola al registrar un parto.
+export const CATEGORIAS_REPRO = [
+  "Vaquilla de primer servicio",
+  "Vaquilla que repite",
+  "Vaca de primer parto",
+  "Vaca adulta",
+];
+
+export function categoriaReproDe(animal) {
+  if (!animal) return "Sin dato";
+  if (animal.categoriaRepro) return animal.categoriaRepro;
+  if (animal.categoria === "Vaquilla") return "Vaquilla de primer servicio";
+  if (animal.categoria === "Vaca") return "Vaca adulta";
+  return "Sin dato";
+}
+
+// Después de un parto: la vaquilla pasa a vaca de primer parto, y la de
+// primer parto a adulta.
+export function categoriaReproTrasParto(actual) {
+  if (!actual || actual.startsWith("Vaquilla")) return "Vaca de primer parto";
+  return "Vaca adulta";
+}
+
 export const ESTADOS_SERVICIO = [
   { value: "Pendiente", label: "⏳ Todavía no (puede tener el dispositivo puesto)" },
   { value: "Si", label: "✅ Sí" },

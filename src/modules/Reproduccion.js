@@ -221,7 +221,7 @@ export function Reproduccion({ animales, abrirFicha, campaniaInicial }) {
 
         <div className="tb-card">
           <div className="tb-titulo">Preñez por ronda</div>
-          <div className="tb-sub">Preñadas sobre las vacas servidas y ya diagnosticadas en cada ronda, y separado entre vacas adultas y vaquillas primerizas. Cada ronda tiene su número final apenas se cargan sus ecografías.</div>
+          <div className="tb-sub">Preñadas sobre las vacas servidas y ya diagnosticadas en cada ronda, y separado por categoría reproductiva. Cada ronda tiene su número final apenas se cargan sus ecografías.</div>
           {c.rondas.map((r) => {
             const detalle = r.servidas === 0
               ? `${r.programadas} programadas${r.inicio ? ` · empieza ${formatDisplay(r.inicio).slice(0, 5)}` : ""}`
@@ -231,7 +231,7 @@ export function Reproduccion({ animales, abrirFicha, campaniaInicial }) {
                 <Fila nombre={r.ronda} detalle={detalle} valor={r.tasa === null ? "—" : `${fmt(r.tasa)}%`} porcentaje={r.tasa} />
                 {r.porCategoria.map((k) => (
                   <div key={k.categoria} style={{ paddingLeft: 14 }}>
-                    <Fila nombre={k.categoria === "Vaca" ? "Vacas adultas" : "Vaquillas (primerizas)"} detalle={`${k.prenadas} de ${k.diagnosticadas}`} valor={`${fmt(k.tasa)}%`} porcentaje={k.tasa} />
+                    <Fila nombre={k.categoria} detalle={`${k.prenadas} de ${k.diagnosticadas}`} valor={`${fmt(k.tasa)}%`} porcentaje={k.tasa} />
                   </div>
                 ))}
                 {r.perdidas > 0 && <div className="tb-meta" style={{ paddingLeft: 14 }}>{r.perdidas} {r.perdidas === 1 ? "preñez perdida" : "preñeces perdidas"} (reabsorción o aborto) — no cuentan como preñadas.</div>}
@@ -242,9 +242,9 @@ export function Reproduccion({ animales, abrirFicha, campaniaInicial }) {
 
         <div className="tb-card">
           <div className="tb-titulo">Preñez por categoría</div>
-          <div className="tb-sub">Vacas y vaquillas por separado, contra la misma meta.</div>
+          <div className="tb-sub">Cada grupo contra la misma meta. La vaca de primer parto suele ser la que más cuesta preñar.</div>
           {c.categorias.map((k) => (
-            <Fila key={k.categoria} nombre={k.categoria === "Vaca" ? "Vacas" : "Vaquillas"} detalle={sinDatosPrenez ? `${k.entoradas} en servicio` : `${k.prenadas} de ${k.entoradas}`} valor={sinDatosPrenez ? "—" : `${fmt(k.tasa)}%`} porcentaje={sinDatosPrenez ? null : k.tasa} meta={METAS.prenez} />
+            <Fila key={k.categoria} nombre={k.categoria} detalle={sinDatosPrenez ? `${k.entoradas} en servicio` : `${k.prenadas} de ${k.entoradas}`} valor={sinDatosPrenez ? "—" : `${fmt(k.tasa)}%`} porcentaje={sinDatosPrenez ? null : k.tasa} meta={METAS.prenez} />
           ))}
         </div>
 

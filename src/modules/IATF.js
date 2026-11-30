@@ -5,7 +5,7 @@ import { useSorter } from "../hooks/useSorter";
 import { Modal } from "../components/Modal";
 import { Icono } from "../components/Icon";
 import { Field, Input, Select, Button, Badge } from "../components/Field";
-import { LOTES, TIPOS_SERVICIO, RONDAS_SUGERIDAS, ESTADOS_SERVICIO, MOTIVOS_NO_SERVICIO, C } from "../lib/constants";
+import { LOTES, TIPOS_SERVICIO, RONDAS_SUGERIDAS, ESTADOS_SERVICIO, MOTIVOS_NO_SERVICIO, CATEGORIAS_REPRO, categoriaReproDe, C } from "../lib/constants";
 import { canEdit } from "../lib/permissions";
 import { formatDisplay, addDays, today } from "../lib/dateUtils";
 import { cerrarRondasPendientes, pasarAlToro, origenSegunTipo } from "../lib/servicios";
@@ -112,7 +112,11 @@ function tipoTone(tipo) {
 export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
   const puedeEditar = canEdit(rol, "iatf");
 
-  const [iatfD, addIatf, updateIatfDoc, removeIatf] = useCollection("iatf", { auditar: true, user });
+  const [iatfD, addIatfDoc, updateIatfDoc, removeIatf] = useCollection("iatf", { auditar: true, user });
+  // Cada servicio guarda la categoría reproductiva que la vaca tenía en esa
+  // campaña: si después pare y pasa de categoría, los números de esta
+  // campaña no se mueven.
+  const addIatf = (data) => addIatfDoc({ categoriaRepro: categoriaReproDe(animales.find((a) => a.caravana === data.caravana)), ...data });
   const iatf = iatfD || [];
   const [torosD, addToroD, , removeToroD] = useCollection("toros");
   const torosDB = torosD || [];
@@ -185,8 +189,8 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
         diagnosticadas: servidas.filter((r) => r.resultado !== "⏳").length,
         prenadas: servidas.filter((r) => r.resultado === "✅").length,
         perdidas: servidas.filter((r) => r.resultado === "❌" && ["Aborto", "Reabsorción embrionaria"].includes(r.motivoVacia)).length,
-        porCat: Object.fromEntries(["Vaca", "Vaquilla"].map((cat) => {
-          const d = servidas.filter((r) => r.resultado !== "⏳" && (animales.find((a) => a.caravana === r.caravana)?.categoria || "Vaca") === cat);
+        porCat: Object.fromEntries(CATEGORIAS_REPRO.map((cat) => {
+          const d = servidas.filter((r) => r.resultado !== "⏳" && (r.categoriaRepro || categoriaReproDe(animales.find((a) => a.caravana === r.caravana))) === cat);
           return [cat, { diag: d.length, pren: d.filter((r) => r.resultado === "✅").length }];
         })),
       };
@@ -1090,7 +1094,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
       <div className="card mb" style={{ padding: 12 }}>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Inseminadas / transferidas</th><th>Falta inseminar / transferir</th><th>Diagnosticadas</th><th>Preñadas</th><th>Vacas adultas</th><th>Vaquillas (primerizas)</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Vacas</th><th>No aptas / salieron</th><th>Inseminadas / transferidas</th><th>Falta inseminar / transferir</th><th>Diagnosticadas</th><th>Preñadas</th>{CATEGORIAS_REPRO.map((c) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
               {resumenRondas.map((r) => (
                 <tr key={r.ronda}>
@@ -1101,7 +1105,7 @@ export function IATF({ animales, updateAnimal, rol, abrirFicha, user }) {
                   <td>{r.porServir || "—"}</td>
                   <td>{r.diagnosticadas || "—"}</td>
                   <td>{r.diagnosticadas ? <strong>{r.prenadas} ({Math.round((r.prenadas / r.diagnosticadas) * 100)}%)</strong> : "—"}{r.perdidas > 0 && <div className="txt-muted" style={{ fontSize: 11 }}>{r.perdidas} reabsorción/aborto</div>}</td>
-                  {["Vaca", "Vaquilla"].map((cat) => {
+                  {CATEGORIAS_REPRO.map((cat) => {
                     const k = r.porCat[cat];
                     return <td key={cat}>{k.diag ? `${k.pren} de ${k.diag} (${Math.round((k.pren / k.diag) * 100)}%)` : "—"}</td>;
                   })}

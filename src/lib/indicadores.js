@@ -1,5 +1,6 @@
 import { addDays, daysBetween, today } from "./dateUtils";
 import { fechaReferenciaGestacion, rondaDe } from "./gestacion";
+import { CATEGORIAS_REPRO, categoriaReproDe } from "./constants";
 
 // Indicadores reproductivos de cría por campaña. Definiciones (acordadas con
 // el establecimiento):
@@ -76,6 +77,10 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
 
   // Una vaca sin servicio realizado pero con preñez confirmada (preñó con el
   // toro de repaso) también estuvo entorada.
+  // La categoría guardada en el servicio manda (es la de esa campaña); si
+  // el servicio es anterior a ese dato, se usa la de la ficha.
+  const catDeRegistro = (r) => r.categoriaRepro || categoriaReproDe(fichaDe(r.caravana));
+
   const entoradas = [...porVaca.entries()]
     .filter(([, rs]) => rs.some((r) => r.protocolo !== "No" || r.resultado === "✅"))
     .map(([car]) => car);
@@ -113,8 +118,8 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
         tasa: pct(pren.length, diagnosticadas.length),
         porOrigen: pren.reduce((acc, r) => ({ ...acc, [origenDe(r)]: (acc[origenDe(r)] || 0) + 1 }), {}),
         perdidas: servidas.filter(esPerdida).length,
-        porCategoria: ["Vaca", "Vaquilla"].map((cat) => {
-          const d = diagnosticadas.filter((r) => (fichaDe(r.caravana)?.categoria || "Vaca") === cat);
+        porCategoria: CATEGORIAS_REPRO.map((cat) => {
+          const d = diagnosticadas.filter((r) => catDeRegistro(r) === cat);
           const p = d.filter(fueConfirmada).length;
           return { categoria: cat, diagnosticadas: d.length, prenadas: p, tasa: pct(p, d.length) };
         }).filter((k) => k.diagnosticadas > 0),
@@ -122,9 +127,9 @@ export function calcularCampania({ campania, iatf, animales, pariciones, bajas, 
     })
     .sort((a, b) => (a.inicio || "9").localeCompare(b.inicio || "9"));
 
-  // Por categoría (vaca / vaquilla), según la ficha actual.
-  const categorias = ["Vaca", "Vaquilla"].map((cat) => {
-    const ent = entoradas.filter((c) => (fichaDe(c)?.categoria || "Vaca") === cat);
+  // Por categoría reproductiva, la que tenía cada vaca en esta campaña.
+  const categorias = CATEGORIAS_REPRO.map((cat) => {
+    const ent = entoradas.filter((c) => catDeRegistro(porVaca.get(c)[0]) === cat);
     const pr = ent.filter((c) => prenadas.includes(c));
     return { categoria: cat, entoradas: ent.length, prenadas: pr.length, tasa: pct(pr.length, ent.length) };
   }).filter((c) => c.entoradas > 0);
